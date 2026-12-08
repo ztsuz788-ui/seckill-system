@@ -10,4 +10,7 @@ public interface SeckillOrderService {
     SeckillOrder findById(Long id);
 
     SeckillOrder findByOrderNo(String orderNo);
+
+    // 提交异步秒杀请求
+    String submitSeckillOrder(Long userId, Long activityProductId);
 }

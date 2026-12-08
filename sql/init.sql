@@ -102,3 +102,19 @@ CREATE TABLE seckill_order (
                                        REFERENCES seckill_activity_product(id)
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='秒杀订单表';
+
+CREATE TABLE mq_message_log (
+                                id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '主键',
+
+                                message_id VARCHAR(64) NOT NULL COMMENT '消息唯一ID',
+
+                                message_type VARCHAR(50) NOT NULL COMMENT '消息类型',
+
+                                status TINYINT NOT NULL DEFAULT 0 COMMENT '处理状态：0处理中，1成功',
+
+                                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+
+                                processed_at DATETIME DEFAULT NULL COMMENT '处理完成时间',
+
+                                UNIQUE KEY uk_message_id (message_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='MQ消息处理记录表';

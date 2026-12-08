@@ -3,30 +3,37 @@ package com.example.seckillsystem.service;
 import com.example.seckillsystem.entity.SeckillActivity;
 import com.example.seckillsystem.entity.SeckillActivityProduct;
 import com.example.seckillsystem.entity.SeckillOrder;
+import com.example.seckillsystem.exception.MessageSendUncertainException;
 import com.example.seckillsystem.mapper.SeckillActivityProductMapper;
 import com.example.seckillsystem.mapper.SeckillOrderMapper;
+import com.example.seckillsystem.message.SeckillMessage;
+import com.example.seckillsystem.producer.SeckillMessageProducer;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.UUID;
 
 @Service
 public class SeckillOrderServiceImpl implements SeckillOrderService {
 
     @Autowired
-    private SeckillOrderMapper seckillOrderMapper;
-
-    @Autowired
     private SeckillActivityProductMapper seckillActivityProductMapper;
 
     @Autowired
-    private SeckillActivityProductService seckillActivityProductService;
+    private SeckillOrderMapper seckillOrderMapper;
 
     @Autowired
     private SeckillActivityService seckillActivityService;
+
+    @Autowired
+    private RedisService redisService;
+
+    @Autowired
+    private SeckillOrderDbService seckillOrderDbService;
+
+    @Autowired
+    private SeckillMessageProducer seckillMessageProducer;
 
     @Override
     public SeckillOrder findById(Long id) {
@@ -42,17 +49,16 @@ public class SeckillOrderServiceImpl implements SeckillOrderService {
      * 创建秒杀订单
      */
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public SeckillOrder createOrder(Long userId, Long activityProductId) {
 
-        // 1. 校验参数
+        // 1. 参数校验
         if (userId == null || activityProductId == null) {
             throw new RuntimeException("用户ID和活动商品ID不能为空");
         }
 
         // 2. 查询活动商品
         SeckillActivityProduct activityProduct =
-                seckillActivityProductService.findById(activityProductId);
+                seckillActivityProductMapper.findById(activityProductId);
 
         if (activityProduct == null) {
             throw new RuntimeException("活动商品不存在");
@@ -69,45 +75,100 @@ public class SeckillOrderServiceImpl implements SeckillOrderService {
         // 4. 校验活动状态和时间
         LocalDateTime now = LocalDateTime.now();
 
-        if (!Integer.valueOf(1).equals(activity.getStatus())) {
-            throw new RuntimeException("秒杀活动当前未开放");
+        if (activity.getStatus() != 1
+                || now.isBefore(activity.getStartTime())
+                || now.isAfter(activity.getEndTime())) {
+            throw new RuntimeException("秒杀活动未开始或已结束");
         }
 
-        if (now.isBefore(activity.getStartTime())
-                || !now.isBefore(activity.getEndTime())) {
-            throw new RuntimeException("当前不在秒杀活动时间范围内");
+        // 5. Redis + Lua 原子扣减库存
+        Long result = redisService.deductSeckillStock(activityProductId);
+
+        if (result == null || result != 1L) {
+            throw new RuntimeException("Redis 库存不足");
         }
 
-        // 5. 条件扣减活动库存
-        int rows = seckillActivityProductMapper.deductStock(activityProductId);
-
-        if (rows == 0) {
-            throw new RuntimeException("秒杀库存不足");
-        }
-
-        // 6. 创建订单对象
-        SeckillOrder order = new SeckillOrder();
-
-        order.setOrderNo("SK" + UUID.randomUUID().toString().replace("-", ""));
-        order.setUserId(userId);
-        order.setActivityProductId(activityProductId);
-        order.setSeckillPrice(activityProduct.getSeckillPrice());
-        order.setQuantity(1);
-        order.setStatus(0);
-
-        // 7. 插入订单
+        // 6. 调用独立的 MySQL 事务服务
         try {
-            int insertRows = seckillOrderMapper.insert(order);
+            return seckillOrderDbService.createOrderInDb(
+                    userId, activityProductId
+            );
+        } catch (RuntimeException e) {
 
-            if (insertRows != 1) {
-                throw new RuntimeException("订单创建失败");
-            }
+            // 7. MySQL 事务失败，恢复 Redis 库存
+            redisService.increaseSeckillStock(activityProductId);
 
-        } catch (DuplicateKeyException e) {
-            throw new RuntimeException("你已经参加过该商品的秒杀，不能重复下单");
+            throw e;
+        }
+    }
+
+    @Override
+    public String submitSeckillOrder(Long userId, Long activityProductId) {
+
+        // 1. 检查请求参数
+        if (userId == null || activityProductId == null) {
+            throw new RuntimeException("用户ID和活动商品ID不能为空");
         }
 
-        // 8. 返回订单
-        return seckillOrderMapper.findById(order.getId());
+        // 2. 查询活动商品
+        SeckillActivityProduct activityProduct =
+                seckillActivityProductMapper.findById(activityProductId);
+
+        if (activityProduct == null) {
+            throw new RuntimeException("活动商品不存在");
+        }
+
+        // 3. 查询秒杀活动
+        SeckillActivity activity =
+                seckillActivityService.findById(activityProduct.getActivityId());
+
+        if (activity == null) {
+            throw new RuntimeException("秒杀活动不存在");
+        }
+
+        // 4. 检查活动状态和时间
+        LocalDateTime now = LocalDateTime.now();
+
+        if (activity.getStatus() != 1
+                || now.isBefore(activity.getStartTime())
+                || now.isAfter(activity.getEndTime())) {
+            throw new RuntimeException("秒杀活动未开始或已结束");
+        }
+
+        // 5. 使用 Redis Lua 原子扣减库存
+        Long result = redisService.deductSeckillStock(activityProductId);
+
+        if (result == null || result != 1L) {
+            throw new RuntimeException("Redis 库存不足");
+        }
+
+        try {
+            // 6. 创建秒杀消息
+            SeckillMessage message = new SeckillMessage();
+
+            String messageId = UUID.randomUUID().toString();
+
+            message.setMessageId(messageId);
+            message.setUserId(userId);
+            message.setActivityProductId(activityProductId);
+
+            // 7. 发送消息到 RabbitMQ
+            seckillMessageProducer.sendSeckillMessage(message);
+
+            // 8. 返回消息ID
+            return messageId;
+
+        } catch (MessageSendUncertainException e) {
+
+            // 消息状态未知，暂时不能恢复 Redis 库存
+            throw e;
+
+        } catch (RuntimeException e) {
+
+            // 确定的同步发送异常，恢复 Redis 库存
+            redisService.increaseSeckillStock(activityProductId);
+
+            throw new RuntimeException("秒杀消息发送失败", e);
+        }
     }
 }

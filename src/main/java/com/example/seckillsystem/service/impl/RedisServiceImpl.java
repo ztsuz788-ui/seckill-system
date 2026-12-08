@@ -1,5 +1,6 @@
-package com.example.seckillsystem.service;
+package com.example.seckillsystem.service.impl;
 
+import com.example.seckillsystem.service.RedisService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
@@ -35,6 +36,17 @@ public class RedisServiceImpl implements RedisService {
     public void setSeckillStock(Long activityProductId, Integer stock) {
         String key = "seckill:stock:" + activityProductId;
         redisTemplate.opsForValue().set(key, String.valueOf(stock));
+    }
+
+    @Override
+    public Boolean initializeSeckillStock(Long activityProductId, Integer stock) {
+
+        String key = "seckill:stock:" + activityProductId;
+
+        return redisTemplate.opsForValue().setIfAbsent(
+                key,
+                String.valueOf(stock)
+        );
     }
 
     @Override

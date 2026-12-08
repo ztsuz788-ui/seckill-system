@@ -1,18 +1,29 @@
-package com.example.seckillsystem.service;
+package com.example.seckillsystem.service.impl;
 
 import com.example.seckillsystem.entity.Product;
 import com.example.seckillsystem.entity.SeckillActivity;
 import com.example.seckillsystem.entity.SeckillActivityProduct;
 import com.example.seckillsystem.mapper.SeckillActivityProductMapper;
+import com.example.seckillsystem.service.ProductService;
+import com.example.seckillsystem.service.RedisService;
+import com.example.seckillsystem.service.SeckillActivityProductService;
+import com.example.seckillsystem.service.SeckillActivityService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
 public class SeckillActivityProductServiceImpl implements SeckillActivityProductService {
+
+    private static final Logger log =
+            LoggerFactory.getLogger(SeckillActivityProductServiceImpl.class);
 
     @Autowired
     private SeckillActivityProductMapper seckillActivityProductMapper;
@@ -22,6 +33,9 @@ public class SeckillActivityProductServiceImpl implements SeckillActivityProduct
 
     @Autowired
     private SeckillActivityService seckillActivityService;
+
+    @Autowired
+    private RedisService redisService;
 
     @Override
     public List<SeckillActivityProduct> findAll() {
@@ -53,7 +67,7 @@ public class SeckillActivityProductServiceImpl implements SeckillActivityProduct
         validateProduct(product);
         validateActivity(activity);
 
-        // 检查商品是否已经关联到该活动
+        // 3. 检查商品是否已经关联到该活动
         int count = seckillActivityProductMapper.countByActivityIdAndProductId(
                 seckillActivityProduct.getActivityId(),
                 seckillActivityProduct.getProductId()
@@ -62,15 +76,64 @@ public class SeckillActivityProductServiceImpl implements SeckillActivityProduct
         if (count > 0) {
             throw new RuntimeException("该商品已经关联到此秒杀活动");
         }
-        
-        // 3. 校验分配库存
+
+        // 4. 校验分配库存
         validateStock(product, seckillActivityProduct);
 
-        // 4. 扣减商品库存，并设置活动库存
+        // 5. 扣减商品库存，并设置活动库存
         allocateStock(product, seckillActivityProduct);
 
-        // 5. 保存活动商品关联记录
-        return seckillActivityProductMapper.insert(seckillActivityProduct);
+        // 6. 保存活动商品关联记录
+        int rows = seckillActivityProductMapper.insert(seckillActivityProduct);
+
+        if (rows <= 0) {
+            throw new RuntimeException("活动商品关联创建失败");
+        }
+
+        // 7. 获取活动商品ID和初始库存
+        Long activityProductId = seckillActivityProduct.getId();
+        Integer stock = seckillActivityProduct.getAvailableStock();
+
+        // 8. 注册事务提交后的回调
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+
+                    @Override
+                    public void afterCommit() {
+
+                        try {
+                            // 仅当 Redis Key 不存在时初始化库存
+                            Boolean initialized = redisService.initializeSeckillStock(
+                                    activityProductId,
+                                    stock
+                            );
+
+                            if (Boolean.TRUE.equals(initialized)) {
+                                log.info(
+                                        "Redis秒杀库存初始化成功，activityProductId={}, stock={}",
+                                        activityProductId,
+                                        stock
+                                );
+                            } else {
+                                log.warn(
+                                        "Redis库存Key已存在，跳过初始化，activityProductId={}",
+                                        activityProductId
+                                );
+                            }
+
+                        } catch (Exception e) {
+                            // MySQL 已经提交，Redis 初始化失败不能回滚数据库事务
+                            log.error(
+                                    "Redis秒杀库存初始化失败，activityProductId={}",
+                                    activityProductId,
+                                    e
+                            );
+                        }
+                    }
+                }
+        );
+
+        return rows;
     }
 
     /**
@@ -116,7 +179,8 @@ public class SeckillActivityProductServiceImpl implements SeckillActivityProduct
 
         // 校验秒杀价格
         if (seckillActivityProduct.getSeckillPrice() == null
-                || seckillActivityProduct.getSeckillPrice().compareTo(java.math.BigDecimal.ZERO) <= 0) {
+                || seckillActivityProduct.getSeckillPrice()
+                .compareTo(java.math.BigDecimal.ZERO) <= 0) {
             throw new RuntimeException("秒杀价格必须大于 0");
         }
 

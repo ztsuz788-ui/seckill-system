@@ -1,4 +1,4 @@
-package com.example.seckillsystem.service;
+package com.example.seckillsystem.service.impl;
 
 import com.example.seckillsystem.entity.SeckillActivityProduct;
 import com.example.seckillsystem.entity.SeckillOrder;

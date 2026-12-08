@@ -1,4 +1,4 @@
-package com.example.seckillsystem.service;
+package com.example.seckillsystem.service.impl;
 
 import com.example.seckillsystem.entity.SeckillActivity;
 import com.example.seckillsystem.entity.SeckillActivityProduct;
@@ -9,6 +9,11 @@ import com.example.seckillsystem.mapper.SeckillOrderMapper;
 import com.example.seckillsystem.message.SeckillMessage;
 import com.example.seckillsystem.producer.SeckillMessageProducer;
 import java.util.UUID;
+
+import com.example.seckillsystem.service.RedisService;
+import com.example.seckillsystem.service.SeckillActivityService;
+import com.example.seckillsystem.service.SeckillOrderDbService;
+import com.example.seckillsystem.service.SeckillOrderService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -43,6 +48,19 @@ public class SeckillOrderServiceImpl implements SeckillOrderService {
     @Override
     public SeckillOrder findByOrderNo(String orderNo) {
         return seckillOrderMapper.findByOrderNo(orderNo);
+    }
+
+
+    // 根据订单 ID 和用户 ID 查询
+    @Override
+    public SeckillOrder findByIdAndUserId(Long id, Long userId) {
+        return seckillOrderMapper.findByIdAndUserId(id, userId);
+    }
+
+    // 根据订单编号和用户 ID 查询
+    @Override
+    public SeckillOrder findByOrderNoAndUserId(String orderNo, Long userId) {
+        return seckillOrderMapper.findByOrderNoAndUserId(orderNo, userId);
     }
 
     /**

@@ -14,4 +14,6 @@ public interface MqMessageLogService {
     void markAsProcessed(String messageId);
 
     MqMessageLog findByMessageId(String messageId);
+
+    MqMessageLog findByMessageIdAndUserId(String messageId, Long userId);
 }

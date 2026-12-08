@@ -7,6 +7,7 @@ public class MqMessageLog {
     private Long id;
     private String messageId;
     private String messageType;
+    private Long userId;
     private Integer status;
     private LocalDateTime createdAt;
     private LocalDateTime processedAt;
@@ -33,6 +34,14 @@ public class MqMessageLog {
 
     public void setMessageType(String messageType) {
         this.messageType = messageType;
+    }
+
+    public Long getUserId() {
+        return userId;
+    }
+
+    public void setUserId(Long userId) {
+        this.userId = userId;
     }
 
     public Integer getStatus() {

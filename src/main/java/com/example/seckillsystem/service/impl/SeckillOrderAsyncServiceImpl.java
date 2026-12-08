@@ -1,5 +1,6 @@
-package com.example.seckillsystem.service;
+package com.example.seckillsystem.service.impl;
 
+import com.example.seckillsystem.entity.MqMessageLog;
 import com.example.seckillsystem.entity.SeckillActivity;
 import com.example.seckillsystem.entity.SeckillActivityProduct;
 import com.example.seckillsystem.entity.SeckillOrder;
@@ -8,6 +9,8 @@ import com.example.seckillsystem.mapper.MqMessageLogMapper;
 import com.example.seckillsystem.mapper.SeckillActivityProductMapper;
 import com.example.seckillsystem.mapper.SeckillOrderMapper;
 import com.example.seckillsystem.message.SeckillMessage;
+import com.example.seckillsystem.service.SeckillActivityService;
+import com.example.seckillsystem.service.SeckillOrderAsyncService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -46,11 +49,11 @@ public class SeckillOrderAsyncServiceImpl
 
         // 2. 创建消息处理记录
         // message_id 有唯一索引，重复消息无法重复插入
-        com.example.seckillsystem.entity.MqMessageLog messageLog =
-                new com.example.seckillsystem.entity.MqMessageLog();
+        MqMessageLog messageLog = new MqMessageLog();
 
         messageLog.setMessageId(message.getMessageId());
         messageLog.setMessageType("SECKILL_ORDER");
+        messageLog.setUserId(message.getUserId());
         messageLog.setStatus(0);
 
         mqMessageLogMapper.insert(messageLog);

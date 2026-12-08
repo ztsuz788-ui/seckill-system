@@ -1,4 +1,4 @@
-package com.example.seckillsystem.service;
+package com.example.seckillsystem.service.impl;
 
 import com.example.seckillsystem.entity.MqMessageLog;
 import com.example.seckillsystem.mapper.MqMessageLogMapper;
@@ -25,6 +25,10 @@ public class MqMessageLogServiceImpl implements MqMessageLogService {
     @Override
     public MqMessageLog findByMessageId(String messageId) {
         return mqMessageLogMapper.findByMessageId(messageId);
+    }
+    @Override
+    public MqMessageLog findByMessageIdAndUserId(String messageId, Long userId) {
+        return mqMessageLogMapper.findByMessageIdAndUserId(messageId, userId);
     }
     @Override
     public void createMessageLog(String messageId, String messageType) {

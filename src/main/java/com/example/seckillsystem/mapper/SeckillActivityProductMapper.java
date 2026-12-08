@@ -8,44 +8,43 @@ import java.util.List;
 @Mapper
 public interface SeckillActivityProductMapper {
 
-
     @Select("""
-            select
+            SELECT
                 id,
-                activity_id as activityId,
-                product_id as productId,
-                seckill_price as seckillPrice,
-                total_stock as totalStock,
-                available_stock as availableStock,
-                created_at as createdAt
-            from
+                activity_id AS activityId,
+                product_id AS productId,
+                seckill_price AS seckillPrice,
+                total_stock AS totalStock,
+                available_stock AS availableStock,
+                created_at AS createdAt
+            FROM
                 seckill_activity_product
-            order by id desc
-""")
+            ORDER BY id DESC
+            """)
     List<SeckillActivityProduct> findAll();
 
     @Select("""
-            select
+            SELECT
                 id,
-                activity_id as activityId,
-                product_id as productId,
-                seckill_price as seckillPrice,
-                total_stock as totalStock,
-                available_stock as availableStock,
-                created_at as createdAt
-            from
+                activity_id AS activityId,
+                product_id AS productId,
+                seckill_price AS seckillPrice,
+                total_stock AS totalStock,
+                available_stock AS availableStock,
+                created_at AS createdAt
+            FROM
                 seckill_activity_product
-            where
+            WHERE
                 id = #{id}
             """)
     SeckillActivityProduct findById(@Param("id") Long id);
 
     @Select("""
-        SELECT COUNT(*)
-        FROM seckill_activity_product
-        WHERE activity_id = #{activityId}
-        AND product_id = #{productId}
-        """)
+            SELECT COUNT(*)
+            FROM seckill_activity_product
+            WHERE activity_id = #{activityId}
+            AND product_id = #{productId}
+            """)
     int countByActivityIdAndProductId(
             @Param("activityId") Long activityId,
             @Param("productId") Long productId
@@ -55,28 +54,35 @@ public interface SeckillActivityProductMapper {
      * 条件扣减活动库存
      */
     @Update("""
-        UPDATE seckill_activity_product
-        SET available_stock = available_stock - 1
-        WHERE id = #{id}
-        AND available_stock >= 1
-        """)
+            UPDATE seckill_activity_product
+            SET available_stock = available_stock - 1
+            WHERE id = #{id}
+            AND available_stock >= 1
+            """)
     int deductStock(@Param("id") Long id);
-    
+
+    /**
+     * 创建活动商品关联，并回填数据库生成的主键ID
+     */
     @Insert("""
-            insert into seckill_activity_product 
-                (activity_id,
-                 product_id, 
-                 seckill_price, 
-                 total_stock, 
-                 available_stock
-                 )
-            values 
-                (#{activityId}, 
-                 #{productId}, 
-                 #{seckillPrice}, 
-                 #{totalStock}, 
-                 #{availableStock}
-                 )
-                 """)
+            INSERT INTO seckill_activity_product (
+                activity_id,
+                product_id,
+                seckill_price,
+                total_stock,
+                available_stock
+            )
+            VALUES (
+                #{activityId},
+                #{productId},
+                #{seckillPrice},
+                #{totalStock},
+                #{availableStock}
+            )
+            """)
+    @Options(
+            useGeneratedKeys = true,
+            keyProperty = "id"
+    )
     int insert(SeckillActivityProduct seckillActivityProduct);
 }

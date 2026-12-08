@@ -1,7 +1,8 @@
-package com.example.seckillsystem.service;
+package com.example.seckillsystem.service.impl;
 
 import com.example.seckillsystem.entity.SeckillActivity;
 import com.example.seckillsystem.mapper.SeckillActivityMapper;
+import com.example.seckillsystem.service.SeckillActivityService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 

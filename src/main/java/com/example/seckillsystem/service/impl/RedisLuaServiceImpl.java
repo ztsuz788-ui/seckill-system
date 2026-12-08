@@ -1,5 +1,6 @@
-package com.example.seckillsystem.service;
+package com.example.seckillsystem.service.impl;
 
+import com.example.seckillsystem.service.RedisLuaService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;

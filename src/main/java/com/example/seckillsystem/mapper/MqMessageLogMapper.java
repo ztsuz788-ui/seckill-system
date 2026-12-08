@@ -16,6 +16,7 @@ public interface MqMessageLogMapper {
             "id, " +
             "message_id AS messageId, " +
             "message_type AS messageType, " +
+            "user_id AS userId, " +
             "status, " +
             "created_at AS createdAt, " +
             "processed_at AS processedAt " +
@@ -25,8 +26,8 @@ public interface MqMessageLogMapper {
 
     // 新增消息记录
     @Insert("INSERT INTO mq_message_log " +
-            "(message_id, message_type, status) " +
-            "VALUES (#{messageId}, #{messageType}, #{status})")
+            "(message_id, message_type, user_id, status) " +
+            "VALUES (#{messageId}, #{messageType}, #{userId}, #{status})")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(MqMessageLog messageLog);
 
@@ -35,4 +36,21 @@ public interface MqMessageLogMapper {
             "SET status = 1, processed_at = NOW() " +
             "WHERE message_id = #{messageId}")
     int markAsProcessed(@Param("messageId") String messageId);
+
+    // 根据消息ID和用户ID查询消息记录
+    @Select("SELECT " +
+            "id, " +
+            "message_id AS messageId, " +
+            "message_type AS messageType, " +
+            "user_id AS userId, " +
+            "status, " +
+            "created_at AS createdAt, " +
+            "processed_at AS processedAt " +
+            "FROM mq_message_log " +
+            "WHERE message_id = #{messageId} " +
+            "AND user_id = #{userId}")
+    MqMessageLog findByMessageIdAndUserId(
+            @Param("messageId") String messageId,
+            @Param("userId") Long userId
+    );
 }

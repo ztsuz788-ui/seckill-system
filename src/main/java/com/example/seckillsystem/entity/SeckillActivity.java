@@ -8,6 +8,7 @@ public class SeckillActivity {
     private LocalDateTime startTime;
     private LocalDateTime endTime;
     private Integer status;
+    private Integer actualStatus;
     private LocalDateTime createdAt;
 
     public SeckillActivity(){
@@ -19,6 +20,7 @@ public class SeckillActivity {
         this.startTime = startTime;
         this.endTime = endTime;
         this.status = status;
+        this.actualStatus = actualStatus;
         this.createdAt = createdAt;
     }
 
@@ -51,6 +53,12 @@ public class SeckillActivity {
     }
     public void setStatus(Integer status){
         this.status = status;
+    }
+    public Integer getActualStatus(){
+        return actualStatus;
+    }
+    public void setActualStatus(Integer actualStatus){
+        this.actualStatus = actualStatus;
     }
     public LocalDateTime getCreatedAt(){
         return createdAt;

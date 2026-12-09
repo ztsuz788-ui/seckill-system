@@ -11,6 +11,15 @@ public class MqMessageLog {
     private Integer status;
     private LocalDateTime createdAt;
     private LocalDateTime processedAt;
+    private String failureReason;
+
+    public String getFailureReason() {
+        return failureReason;
+    }
+
+    public void setFailureReason(String failureReason) {
+        this.failureReason = failureReason;
+    }
 
     public Long getId() {
         return id;

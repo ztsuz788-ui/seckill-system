@@ -118,3 +118,6 @@ CREATE TABLE mq_message_log (
 
                                 UNIQUE KEY uk_message_id (message_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='MQ消息处理记录表';
+
+ALTER TABLE product
+    ADD COLUMN image VARCHAR(500) DEFAULT NULL COMMENT '商品图片地址';

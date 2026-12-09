@@ -48,6 +48,69 @@ public class SeckillActivityProductServiceImpl implements SeckillActivityProduct
     }
 
     /**
+     * 修改活动商品秒杀价格
+     * 只修改价格，不修改任何库存
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int updateSeckillPrice(Long id, java.math.BigDecimal seckillPrice) {
+
+        // 1. 查询活动商品关联
+        SeckillActivityProduct activityProduct =
+                seckillActivityProductMapper.findById(id);
+
+        if (activityProduct == null) {
+            throw new RuntimeException("活动商品关联不存在");
+        }
+
+        // 2. 查询所属活动
+        SeckillActivity activity =
+                seckillActivityService.findById(
+                        activityProduct.getActivityId()
+                );
+
+        if (activity == null) {
+            throw new RuntimeException("秒杀活动不存在");
+        }
+
+        //3. 管理员必须启用活动
+        if (!Integer.valueOf(1).equals(activity.getStatus())) {
+            throw new RuntimeException("活动已停用，不能修改商品信息");
+        }
+
+
+        // 4. 活动开始后不能编辑
+        if (!LocalDateTime.now().isBefore(activity.getStartTime())) {
+            throw new RuntimeException("活动已经开始，不能修改商品信息");
+        }
+
+        // 5. 校验秒杀价格
+        if (seckillPrice == null
+                || seckillPrice.compareTo(java.math.BigDecimal.ZERO) <= 0) {
+            throw new RuntimeException("秒杀价格必须大于 0");
+        }
+
+        // 6. 校验秒杀价格低于商品原价
+        Product product = productService.findById(
+                activityProduct.getProductId()
+        );
+
+        if (product == null) {
+            throw new RuntimeException("关联商品不存在");
+        }
+
+        if (seckillPrice.compareTo(product.getOriginalPrice()) >= 0) {
+            throw new RuntimeException("秒杀价格必须低于商品原价");
+        }
+
+        // 7. 只更新秒杀价格
+        return seckillActivityProductMapper.updateSeckillPrice(
+                id,
+                seckillPrice
+        );
+    }
+
+    /**
      * 创建活动商品关联，并分配商品库存
      */
     @Override
@@ -159,8 +222,8 @@ public class SeckillActivityProductServiceImpl implements SeckillActivityProduct
             throw new RuntimeException("秒杀活动不存在");
         }
 
-        if (!Integer.valueOf(0).equals(activity.getStatus())) {
-            throw new RuntimeException("只有未开始的活动才能分配商品");
+        if (!Integer.valueOf(1).equals(activity.getStatus())) {
+            throw new RuntimeException("只有已启用的活动才能分配商品");
         }
 
         if (!LocalDateTime.now().isBefore(activity.getStartTime())) {

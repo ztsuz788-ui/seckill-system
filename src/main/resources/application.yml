@@ -12,6 +12,12 @@ spring:
       database: 0
       timeout: 3000ms
 
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 5MB
+
+
   rabbitmq:
     host: localhost
     port: 5672
@@ -36,3 +42,7 @@ logging:
 jwt:
   secret: ${JWT_SECRET}
   expiration: 86400000
+
+
+file:
+  upload-dir: ./uploads

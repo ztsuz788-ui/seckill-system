@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -35,6 +36,13 @@ public class SeckillOrderAsyncServiceImpl
     @Autowired
     private SeckillActivityService activityService;
 
+
+    /**
+     * 消费 RabbitMQ 秒杀消息
+     *
+     * MySQL 库存扣减、订单创建、消息处理成功标记
+     * 必须在同一个事务中完成。
+     */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void processSeckillMessage(SeckillMessage message) {
@@ -42,56 +50,86 @@ public class SeckillOrderAsyncServiceImpl
         // 1. 检查消息参数
         if (message == null
                 || message.getMessageId() == null
+                || message.getMessageId().isBlank()
                 || message.getUserId() == null
                 || message.getActivityProductId() == null) {
+
             throw new BusinessException("秒杀消息参数不完整");
         }
 
-        // 2. 创建消息处理记录
-        // message_id 有唯一索引，重复消息无法重复插入
-        MqMessageLog messageLog = new MqMessageLog();
+        // 2. 查询生产端提前创建的消息日志
+        // 注意：这里不再 INSERT，避免 message_id 唯一索引冲突
+        MqMessageLog messageLog =
+                mqMessageLogMapper.findByMessageId(message.getMessageId());
 
-        messageLog.setMessageId(message.getMessageId());
-        messageLog.setMessageType("SECKILL_ORDER");
-        messageLog.setUserId(message.getUserId());
-        messageLog.setStatus(0);
+        if (messageLog == null) {
+            throw new BusinessException("秒杀消息记录不存在");
+        }
 
-        mqMessageLogMapper.insert(messageLog);
+        // 3. 检查消息是否属于当前用户
+        if (!Objects.equals(
+                messageLog.getUserId(),
+                message.getUserId())) {
 
-        // 3. 查询活动商品
+            throw new BusinessException("秒杀消息用户信息不匹配");
+        }
+
+        // 4. 只允许处理 PENDING 状态的消息
+        if (messageLog.getStatus() == null
+                || messageLog.getStatus() != 0) {
+
+            // SUCCESS 和 FAILED 消息都不能再次创建订单
+            throw new BusinessException("消息已处理或当前状态不允许处理");
+        }
+
+        // 5. 查询活动商品
         SeckillActivityProduct activityProduct =
                 activityProductMapper.findById(
-                        message.getActivityProductId());
+                        message.getActivityProductId()
+                );
 
         if (activityProduct == null) {
             throw new BusinessException("活动商品不存在");
         }
 
-        // 4. 检查秒杀活动是否有效
+        // 6. 查询秒杀活动
         SeckillActivity activity =
-                activityService.findById(activityProduct.getActivityId());
+                activityService.findById(
+                        activityProduct.getActivityId()
+                );
 
         if (activity == null) {
             throw new BusinessException("秒杀活动不存在");
         }
 
+        // 7. 检查活动状态和时间
         LocalDateTime now = LocalDateTime.now();
 
-        if (activity.getStatus() != 1
-                || now.isBefore(activity.getStartTime())
-                || now.isAfter(activity.getEndTime())) {
-            throw new BusinessException("秒杀活动未开始或已结束");
+        if (activity.getStatus() == null
+                || activity.getStatus() != 1) {
+
+            throw new BusinessException("秒杀活动已停用");
         }
 
-        // 5. MySQL 条件扣减库存
+        if (now.isBefore(activity.getStartTime())) {
+            throw new BusinessException("秒杀活动尚未开始");
+        }
+
+        // 活动结束边界：now >= endTime
+        if (!now.isBefore(activity.getEndTime())) {
+            throw new BusinessException("秒杀活动已结束");
+        }
+
+        // 8. MySQL 条件扣减库存
         int rows = activityProductMapper.deductStock(
-                message.getActivityProductId());
+                message.getActivityProductId()
+        );
 
         if (rows == 0) {
             throw new BusinessException("MySQL 库存不足");
         }
 
-        // 6. 创建订单
+        // 9. 创建秒杀订单
         SeckillOrder order = new SeckillOrder();
 
         String orderNo = "SK"
@@ -106,16 +144,28 @@ public class SeckillOrderAsyncServiceImpl
 
         try {
             orderMapper.insert(order);
+
         } catch (DuplicateKeyException e) {
-            throw new BusinessException("你已经参加过该商品的秒杀，不能重复下单");
+
+            // 唯一索引拦截重复下单
+            throw new BusinessException(
+                    "你已经参加过该商品的秒杀，不能重复下单"
+            );
         }
 
-        // 7. 标记消息处理成功
+        // 10. 标记消息处理成功
+        // 与订单创建、MySQL 库存扣减处于同一个事务
         int updateRows = mqMessageLogMapper.markAsProcessed(
-                message.getMessageId());
+                message.getMessageId()
+        );
 
         if (updateRows == 0) {
             throw new RuntimeException("消息处理记录更新失败");
         }
+
+        // 方法正常结束后，Spring 提交事务：
+        // MySQL 库存扣减成功
+        // 订单创建成功
+        // 消息状态更新为 SUCCESS
     }
 }

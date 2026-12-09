@@ -32,10 +32,44 @@ public class RedisServiceImpl implements RedisService {
                     "redis.call('SET', KEYS[2], '1', 'EX', 604800) " +
                     "return 1";
 
+    // 订单取消库存补偿脚本
+    private static final String COMPENSATE_ORDER_STOCK_SCRIPT =
+            "if redis.call('EXISTS', KEYS[2]) == 1 then " +
+                    "    return 0 " +
+                    "end " +
+                    "if redis.call('EXISTS', KEYS[1]) == 0 then " +
+                    "    return -1 " +
+                    "end " +
+                    "redis.call('INCR', KEYS[1]) " +
+                    "redis.call('SET', KEYS[2], '1', 'EX', 604800) " +
+                    "return 1";
+
     @Override
     public void setSeckillStock(Long activityProductId, Integer stock) {
         String key = "seckill:stock:" + activityProductId;
         redisTemplate.opsForValue().set(key, String.valueOf(stock));
+    }
+
+    @Override
+    public Long compensateOrderStock(
+            Long orderId,
+            Long activityProductId) {
+
+        String stockKey = "seckill:stock:" + activityProductId;
+
+        String compensateKey =
+                "seckill:order:compensated:" + orderId;
+
+        DefaultRedisScript<Long> redisScript =
+                new DefaultRedisScript<>();
+
+        redisScript.setScriptText(COMPENSATE_ORDER_STOCK_SCRIPT);
+        redisScript.setResultType(Long.class);
+
+        return redisTemplate.execute(
+                redisScript,
+                Arrays.asList(stockKey, compensateKey)
+        );
     }
 
     @Override

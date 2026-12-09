@@ -17,4 +17,8 @@ public interface ProductService {
     int deductStock(Long id, int stock);
 
     int deleteById(Long id);
+
+    List<Product> findAvailableProducts();
+
+    int updateStatus(Long id, Integer status);
 }

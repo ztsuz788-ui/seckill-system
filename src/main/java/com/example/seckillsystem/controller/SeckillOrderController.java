@@ -1,6 +1,7 @@
 package com.example.seckillsystem.controller;
 
 import com.example.seckillsystem.common.Result;
+import com.example.seckillsystem.dto.SeckillOrderDTO;
 import com.example.seckillsystem.entity.MqMessageLog;
 import com.example.seckillsystem.entity.SeckillOrder;
 import com.example.seckillsystem.service.MqMessageLogService;
@@ -8,6 +9,8 @@ import com.example.seckillsystem.service.SeckillOrderService;
 import com.example.seckillsystem.utils.SecurityUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/orders")
@@ -50,15 +53,15 @@ public class SeckillOrderController {
     }
 
     /**
-     * 根据订单 ID 查询当前用户自己的订单
+     * 根据订单 ID 查询当前用户自己的订单（包含商品名称）
      */
     @GetMapping("/{id}")
     public Result findById(@PathVariable Long id) {
 
         Long userId = SecurityUtil.getCurrentUserId();
 
-        SeckillOrder order =
-                seckillOrderService.findByIdAndUserId(id, userId);
+        SeckillOrderDTO order =
+                seckillOrderService.findOrderDTOByIdAndUserId(id, userId);
 
         if (order == null) {
             return Result.fail("订单不存在");
@@ -81,6 +84,33 @@ public class SeckillOrderController {
         if (order == null) {
             return Result.fail("订单不存在");
         }
+
+        return Result.success(order);
+    }
+
+    /**
+     * 查询当前登录用户的全部订单（包含商品名称）
+     */
+    @GetMapping("/my")
+    public Result findMyOrders() {
+
+        Long userId = SecurityUtil.getCurrentUserId();
+
+        List<SeckillOrderDTO> orders =
+                seckillOrderService.findOrderDTOListByUserId(userId);
+
+        return Result.success(orders);
+    }
+
+    /**
+     * 取消当前登录用户的待支付订单
+     */
+    @PostMapping("/{id}/cancel")
+    public Result cancelOrder(@PathVariable Long id) {
+
+        Long userId = SecurityUtil.getCurrentUserId();
+
+        SeckillOrder order = seckillOrderService.cancelOrder(id, userId);
 
         return Result.success(order);
     }

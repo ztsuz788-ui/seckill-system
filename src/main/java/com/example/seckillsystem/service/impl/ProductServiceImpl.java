@@ -20,6 +20,16 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
+    public List<Product> findAvailableProducts() {
+        return productMapper.findAvailableProducts();
+    }
+
+    @Override
+    public int updateStatus(Long id, Integer status) {
+        return productMapper.updateStatus(id, status);
+    }
+
+    @Override
     public Product findById(Long id) {
         return productMapper.findById(id);
     }

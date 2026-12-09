@@ -22,4 +22,7 @@ public interface RedisService {
 
     // 仅当 Redis 库存 Key 不存在时初始化库存
     Boolean initializeSeckillStock(Long activityProductId, Integer stock);
+
+    // 根据订单 ID 进行幂等库存补偿
+    Long compensateOrderStock(Long orderId, Long activityProductId);
 }

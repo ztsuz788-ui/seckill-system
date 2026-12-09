@@ -12,12 +12,13 @@ public class Product {
     private Integer availableStock;
     private Integer status;
     private LocalDateTime createdAt;
+    private String image;
 
 
     public Product() {
     }
 
-    public Product(Long id, String name, String description, BigDecimal originalPrice, Integer totalStock, Integer availableStock, Integer status, LocalDateTime createdAt) {
+    public Product(Long id, String name, String description, BigDecimal originalPrice, Integer totalStock, Integer availableStock, Integer status, LocalDateTime createdAt, String image) {
         this.id = id;
         this.name = name;
         this.description = description;
@@ -26,6 +27,8 @@ public class Product {
         this.availableStock = availableStock;
         this.status = status;
         this.createdAt = createdAt;
+        this.image = image;
+
     }
 
 
@@ -45,7 +48,13 @@ public class Product {
         this.name = name;
     }
 
+    public String getImage() {
+        return image;
+    }
 
+    public void setImage(String image) {
+        this.image = image;
+    }
     public String getDescription() {
         return description;
     }

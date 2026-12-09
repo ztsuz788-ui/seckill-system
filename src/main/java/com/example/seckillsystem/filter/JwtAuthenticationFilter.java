@@ -31,24 +31,32 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             FilterChain filterChain
     ) throws ServletException, IOException {
 
-        // 1. 获取请求头中的 Authorization
+        // 诊断日志：确认 JWT 过滤器是否执行
+        System.out.println("========== JWT FILTER ==========");
+        System.out.println("Request URI: " + request.getRequestURI());
+        System.out.println("Request Method: " + request.getMethod());
+
         String authorization = request.getHeader("Authorization");
 
-        // 2. 判断是否携带 Bearer Token
+        System.out.println("Authorization: " + authorization);
+
+        // 没有 Token，直接放行，交给后续 Spring Security 规则处理
         if (authorization == null || !authorization.startsWith("Bearer ")) {
+
+            System.out.println("No Token, continue filter chain");
+
             filterChain.doFilter(request, response);
             return;
         }
 
-        // 3. 提取 Token
+        // 提取 Token
         String token = authorization.substring(7);
 
         try {
-
-            // 4. 验证 Token 并获取用户 ID
+            // 解析 Token，获取用户 ID
             Long userId = jwtUtil.getUserId(token);
 
-            // 5. 创建认证对象
+            // 创建认证对象
             UsernamePasswordAuthenticationToken authentication =
                     new UsernamePasswordAuthenticationToken(
                             userId,
@@ -56,19 +64,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                             Collections.emptyList()
                     );
 
-            // 6. 设置请求详细信息
             authentication.setDetails(
-                    new WebAuthenticationDetailsSource()
-                            .buildDetails(request)
+                    new WebAuthenticationDetailsSource().buildDetails(request)
             );
 
-            // 7. 保存认证信息
-            SecurityContextHolder.getContext()
-                    .setAuthentication(authentication);
+            // 将认证信息放入 SecurityContext
+            SecurityContextHolder.getContext().setAuthentication(authentication);
+
+            System.out.println("JWT authentication success, userId: " + userId);
 
         } catch (JwtException | IllegalArgumentException e) {
 
-            // Token 无效或过期
+            System.out.println("JWT authentication failed: " + e.getMessage());
+
             SecurityContextHolder.clearContext();
 
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
@@ -81,7 +89,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
-        // 8. 继续执行后续过滤器
         filterChain.doFilter(request, response);
     }
 }

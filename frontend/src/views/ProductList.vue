@@ -1,4 +1,3 @@
-```vue
 <template>
   <div class="product-page">
     <!-- 顶部导航 -->
@@ -38,27 +37,14 @@
       </div>
 
       <!-- 商品为空 -->
-      <el-empty
-        v-else-if="products.length === 0"
-        description="当前暂无上架商品"
-      />
+      <el-empty v-else-if="products.length === 0" description="当前暂无上架商品" />
 
       <!-- 商品列表 -->
       <div v-else class="product-list">
-        <el-card
-          v-for="product in products"
-          :key="product.id"
-          class="product-card"
-          shadow="hover"
-        >
+        <el-card v-for="product in products" :key="product.id" class="product-card" shadow="hover">
           <!-- 商品图片 -->
           <div class="product-image">
-            <el-image
-              v-if="product.image"
-              :src="getImageUrl(product.image)"
-              fit="contain"
-              class="image-content"
-            >
+            <el-image v-if="product.image" :src="getImageUrl(product.image)" fit="contain" class="image-content">
               <template #error>
                 <div class="image-error">
                   <el-icon :size="48">
@@ -99,19 +85,13 @@
           </div>
 
           <!-- 秒杀活动信息 -->
-          <div
-            v-if="productActivities[product.id]?.length"
-            class="activity-section"
-          >
+          <div v-if="productActivities[product.id]?.length" class="activity-section">
             <div class="activity-title">
               秒杀活动
             </div>
 
-            <div
-              v-for="activity in productActivities[product.id]"
-              :key="activity.activityProductId"
-              class="activity-item"
-            >
+            <div v-for="activity in productActivities[product.id]" :key="activity.activityProductId"
+              class="activity-item">
               <div class="activity-name">
                 {{ activity.title }}
               </div>
@@ -124,10 +104,7 @@
               <div class="activity-status">
                 <span>活动状态：</span>
 
-                <el-tag
-                  :type="getActivityStatusType(activity.actualStatus)"
-                  size="small"
-                >
+                <el-tag :type="getActivityStatusType(activity.actualStatus)" size="small">
                   {{ getActivityStatusText(activity.actualStatus) }}
                 </el-tag>
               </div>
@@ -157,11 +134,7 @@
 
           <!-- 查看详情 -->
           <div class="card-footer">
-            <el-button
-              type="primary"
-              class="detail-button"
-              @click="viewDetail(product.id)"
-            >
+            <el-button type="primary" class="detail-button" @click="viewDetail(product.id)">
               查看详情
             </el-button>
           </div>
@@ -737,4 +710,3 @@ onMounted(async () => {
   }
 }
 </style>
-```

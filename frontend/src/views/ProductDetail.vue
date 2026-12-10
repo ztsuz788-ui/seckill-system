@@ -744,11 +744,24 @@ const getImageUrl = (image) => {
     return ''
   }
 
-  if (image.startsWith('http')) {
-    return image
+  const imageUrl = String(image).trim()
+
+  if (/^https?:\/\//i.test(imageUrl)) {
+    if (import.meta.env.PROD) {
+      return imageUrl.replace(
+        /^https?:\/\/localhost:8080/i,
+        ''
+      )
+    }
+
+    return imageUrl
   }
 
-  return `http://localhost:8080${image}`
+  if (import.meta.env.DEV) {
+    return `http://localhost:8080${imageUrl.startsWith('/') ? imageUrl : `/${imageUrl}`}`
+  }
+
+  return imageUrl.startsWith('/') ? imageUrl : `/${imageUrl}`
 }
 
 // 返回商品中心

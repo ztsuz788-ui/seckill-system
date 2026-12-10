@@ -275,8 +275,6 @@ function goActivityManage() {
   router.push('/admin/activities')
 }
 
-// 后端地址
-const SERVER_BASE_URL = 'http://localhost:8080'
 
 // 商品列表
 const products = ref([])
@@ -327,17 +325,38 @@ const rules = {
   ]
 }
 
-// 获取图片完整地址
+// 获取图片地址：兼容本地开发和生产部署
 function getImageUrl(image) {
   if (!image) {
     return ''
   }
 
-  if (image.startsWith('http://') || image.startsWith('https://')) {
-    return image
+  const imageUrl = String(image).trim()
+
+  if (!imageUrl) {
+    return ''
   }
 
-  return SERVER_BASE_URL + image
+  if (/^https?:\/\//i.test(imageUrl)) {
+    if (import.meta.env.PROD) {
+      return imageUrl.replace(
+        /^https?:\/\/localhost:8080/i,
+        ''
+      )
+    }
+
+    return imageUrl
+  }
+
+  const normalizedPath = imageUrl.startsWith('/')
+    ? imageUrl
+    : `/${imageUrl}`
+
+  if (import.meta.env.DEV) {
+    return `http://localhost:8080${normalizedPath}`
+  }
+
+  return normalizedPath
 }
 
 // 加载商品列表

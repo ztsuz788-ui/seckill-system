@@ -35,3 +35,11 @@ build/
 # Local sensitive configuration
 application-local.yml
 application-local.properties
+
+performance-test/users.csv
+# Deployment secrets
+.env
+.env.*
+
+# Test account data
+seckill_users.csv

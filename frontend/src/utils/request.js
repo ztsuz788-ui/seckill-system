@@ -2,7 +2,8 @@ import axios from 'axios'
 
 // 创建 Axios 实例
 const request = axios.create({
-  baseURL: 'http://localhost:8080/api',
+  // 本地开发使用 Vite 代理，生产环境使用 Nginx 代理
+  baseURL: import.meta.env.DEV ? '/api' : '/api',
   timeout: 10000,
   headers: {
     'Content-Type': 'application/json'

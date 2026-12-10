@@ -1,3 +1,4 @@
+```vue
 <template>
   <div class="product-page">
     <!-- 顶部导航 -->
@@ -182,12 +183,10 @@ import {
 
 import { getAvailableProducts } from '../api/product'
 
-// 活动商品关联 API
 import {
   getActivityProducts
 } from '../api/activityProduct'
 
-// 活动详情 API
 import {
   getActivityById
 } from '../api/activity'
@@ -209,26 +208,64 @@ const username =
   localStorage.getItem('username') ||
   '用户'
 
-// 后端地址
-const SERVER_BASE_URL = 'http://localhost:8080'
-
 
 /**
- * 获取商品图片完整地址
+ * 图片地址处理
+ *
+ * 本地开发：
+ * http://localhost:8080/uploads/xxx.webp
+ *
+ * 云端生产：
+ * /uploads/xxx.webp
+ *
+ * 生产环境使用相对路径，由当前网站域名提供图片。
  */
 const getImageUrl = (image) => {
   if (!image) {
     return ''
   }
 
-  if (
-    image.startsWith('http://') ||
-    image.startsWith('https://')
-  ) {
-    return image
+  const imageUrl = String(image).trim()
+
+  if (!imageUrl) {
+    return ''
   }
 
-  return SERVER_BASE_URL + image
+  // 如果数据库保存的是 localhost 完整地址
+  // 提取图片路径，避免手机访问自己的 localhost
+  const localhostPattern = /^https?:\/\/localhost:8080(\/.*)?$/i
+
+  const localhostMatch = imageUrl.match(localhostPattern)
+
+  if (localhostMatch) {
+    const imagePath = localhostMatch[1] || ''
+
+    // 生产环境：使用当前网站域名
+    if (import.meta.env.PROD) {
+      return imagePath || '/'
+    }
+
+    // 本地开发环境：使用本地后端
+    return `http://localhost:8080${imagePath}`
+  }
+
+  // 已经是其他完整 URL，保持原样
+  if (/^https?:\/\//i.test(imageUrl)) {
+    return imageUrl
+  }
+
+  // 相对路径
+  const normalizedPath = imageUrl.startsWith('/')
+    ? imageUrl
+    : `/${imageUrl}`
+
+  // 本地开发环境需要访问本地后端
+  if (import.meta.env.DEV) {
+    return `http://localhost:8080${normalizedPath}`
+  }
+
+  // 云端生产环境使用相对路径
+  return normalizedPath
 }
 
 
@@ -700,3 +737,4 @@ onMounted(async () => {
   }
 }
 </style>
+```
